@@ -96,8 +96,8 @@ def generic(
     Pl, Pr = operators.e_full_preconditioners(dxes)
 
     if adjoint:
-        A = (Pl @ A0 @ Pr).H
-        b = Pr.H @ b0
+        A = (Pl @ A0 @ Pr).conj().T
+        b = Pr.conj().T @ b0
     else:
         A = Pl @ A0 @ Pr
         b = Pl @ b0
@@ -105,7 +105,7 @@ def generic(
     x = matrix_solver(A.tocsr(), b, **matrix_solver_opts)
 
     if adjoint:
-        x0 = Pl.H @ x
+        x0 = Pl.conj().T @ x
     else:
         x0 = Pr @ x
 

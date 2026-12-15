@@ -153,15 +153,15 @@ class Overlap(EmObjective):
     def calculate_partial_df_dx(self, x, z):
         T = self.objective_T
         C = self.objective_C
-        Cx = np.array(C.H.dot(x))
+        Cx = np.array(C.conj().T.dot(x))
         Cx = np.squeeze(Cx)
         f = np.abs(Cx - T)
-        df_viol_dx = 0.5 * np.conj(Cx - T) / f * C.H
+        df_viol_dx = 0.5 * np.conj(Cx - T) / f * C.conj().T
 
         return np.squeeze(np.array(df_viol_dx.toarray()[0]))
 
     def calculate_f(self, x, z):
-        Cx = np.array(self.objective_C.H.dot(x))
+        Cx = np.array(self.objective_C.conj().T.dot(x))
         Cx = np.squeeze(Cx)
         T = self.objective_T
         f = np.abs(Cx - T)
@@ -170,7 +170,7 @@ class Overlap(EmObjective):
     def get_phase(self, param: Parametrization):
         struct = param.get_structure()
         efields = self.sim.simulate(struct)
-        Cx = np.array(self.objective_C.H.dot(efields))
+        Cx = np.array(self.objective_C.conj().T.dot(efields))
         Cx = np.squeeze(Cx)
         return np.angle(Cx)
 
@@ -181,7 +181,7 @@ class Overlap(EmObjective):
         efields = self.sim.simulate(struct)
 
         # Calculate overlap.
-        overlap2 = np.abs(np.array(self.objective_C.H.dot(efields)))**2
+        overlap2 = np.abs(np.array(self.objective_C.conj().T.dot(efields)))**2
         return overlap2
 
     def get_electric_fields(self, param: Parametrization):
@@ -266,7 +266,7 @@ class BasicOverlapObjective(EmObjective):
         beta = np.squeeze(self.objective_beta)
         C = self.objective_C
 
-        Cx = np.array(C.H.dot(x))
+        Cx = np.array(C.conj().T.dot(x))
         overlap = np.abs(Cx)
 
         f0 = ((overlap < alpha) * (overlap - alpha) +
@@ -274,14 +274,14 @@ class BasicOverlapObjective(EmObjective):
 
         df0_viol_dx = scipy.sparse.diags(
             (1 * (overlap < alpha) - 1 *
-             (beta < overlap)) * 0.5 * np.conj(Cx) / overlap) @ C.H
+             (beta < overlap)) * 0.5 * np.conj(Cx) / overlap) @ C.conj().T
 
         df_viol_dx = (
             pf * scipy.sparse.diags(f0**(pf - 1)) * df0_viol_dx).sum(axis=0)
         return np.squeeze(np.array(df_viol_dx))
 
     def calculate_f(self, x, z):
-        overlap = np.array(np.absolute(self.objective_C.H.dot(x)))
+        overlap = np.array(np.absolute(self.objective_C.conj().T.dot(x)))
         overlap = np.squeeze(overlap)
         alpha = self.objective_alpha
         beta = self.objective_beta
@@ -294,7 +294,7 @@ class BasicOverlapObjective(EmObjective):
         struct = param.get_structure()
         efields = self.sim.simulate(struct)
 
-        Cx = np.array(self.objective_C.H.dot(efields))
+        Cx = np.array(self.objective_C.conj().T.dot(efields))
         Cx = np.squeeze(Cx)
 
         return np.angle(Cx)
@@ -306,7 +306,7 @@ class BasicOverlapObjective(EmObjective):
         efields = self.sim.simulate(struct)
 
         # Calculate overlap.
-        overlap2 = np.abs(np.array(self.objective_C.H.dot(efields)))**2
+        overlap2 = np.abs(np.array(self.objective_C.conj().T.dot(efields)))**2
         return overlap2
 
     def get_electric_fields(self, param: Parametrization):
@@ -385,13 +385,13 @@ class PhaseOverlapObjective(EmObjective):
         T_complex = self.objective_T_complex
         C = self.objective_C
 
-        Cx = np.array(C.H.dot(x))
+        Cx = np.array(C.conj().T.dot(x))
         Cx = np.squeeze(Cx)
 
         f0 = np.abs(Cx - T_complex)
 
         df0_viol_dx = scipy.sparse.diags(
-            0.5 * np.conj(Cx - T_complex) / f0) @ C.H
+            0.5 * np.conj(Cx - T_complex) / f0) @ C.conj().T
 
         df_viol_dx = (
             pf * scipy.sparse.diags(f0**(pf - 1)) * df0_viol_dx).sum(axis=0)
@@ -399,7 +399,7 @@ class PhaseOverlapObjective(EmObjective):
         return np.squeeze(np.array(df_viol_dx))
 
     def calculate_f(self, x, z):
-        Cx = np.array(self.objective_C.H.dot(x))
+        Cx = np.array(self.objective_C.conj().T.dot(x))
         Cx = np.squeeze(Cx)
         T_complex = self.objective_T_complex
         f0 = np.abs(Cx - T_complex)
@@ -410,7 +410,7 @@ class PhaseOverlapObjective(EmObjective):
         struct = param.get_structure()
         efields = self.sim.simulate(struct)
 
-        Cx = np.array(self.objective_C.H.dot(efields))
+        Cx = np.array(self.objective_C.conj().T.dot(efields))
         Cx = np.squeeze(Cx)
 
         return np.angle(Cx)
@@ -422,7 +422,7 @@ class PhaseOverlapObjective(EmObjective):
         efields = self.sim.simulate(struct)
 
         # Calculate overlap.
-        overlap2 = np.abs(np.array(self.objective_C.H.dot(efields)))**2
+        overlap2 = np.abs(np.array(self.objective_C.conj().T.dot(efields)))**2
         return overlap2
 
     def get_electric_fields(self, param: Parametrization):

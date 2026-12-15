@@ -2,6 +2,8 @@
 import abc
 import logging
 import multiprocessing
+import signal
+import threading
 from typing import List, Optional
 
 import numpy as np
@@ -67,8 +69,8 @@ class LocalMatrixSolver:
         Pl, Pr = operators.e_full_preconditioners(dxes)
 
         if adjoint:
-            A = (Pl @ A0 @ Pr).H
-            b = Pr.H @ b0
+            A = (Pl @ A0 @ Pr).conj().T
+            b = Pr.conj().T @ b0
         else:
             A = Pl @ A0 @ Pr
             b = Pl @ b0
@@ -76,7 +78,7 @@ class LocalMatrixSolver:
         x = self.solve_matrix_equation(A.astype(np.complex128).tocsr(), b)
 
         if adjoint:
-            x0 = Pl.H @ x
+            x0 = Pl.conj().T @ x
         else:
             x0 = Pr @ x
 
@@ -85,6 +87,10 @@ class LocalMatrixSolver:
 
 def _worker_simulate(A, b, solver):
     return solver.solve_matrix_equation(A, b)
+
+
+def _ignore_sigint():
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
 class MultiprocessingSolver(LocalMatrixSolver):
@@ -99,16 +105,31 @@ class MultiprocessingSolver(LocalMatrixSolver):
         """
         if num_processes == 0:
             num_processes = multiprocessing.cpu_count()
-
-        # Handle SIGINT properly by ignoring in the worker processes.
-        # See https://stackoverflow.com/questions/11312525/catch-ctrlc-sigint-and-exit-multiprocesses-gracefully-in-python
-        # for details.
-        import signal
-        original_sigint_handler = signal.signal(signal.SIGINT, signal.SIG_IGN)
-        self.pool = multiprocessing.Pool(num_processes)
-        signal.signal(signal.SIGINT, original_sigint_handler)
+        self._num_processes = num_processes
+        # The pool is created lazily on first use. Creating it here would start
+        # worker processes at import time (this class is instantiated at module
+        # level), which breaks on platforms that use the "spawn" start method
+        # (Windows, macOS): each worker re-imports the main script, which
+        # imports this module again and tries to start its own pool.
+        self._pool = None
+        self._pool_lock = threading.Lock()
 
         self.solver = wrapped_solvee
+
+    @property
+    def pool(self):
+        # The pool may be first requested from a worker thread (e.g. goos runs
+        # simulations in threads), so guard creation with a lock.
+        with self._pool_lock:
+            if self._pool is None:
+                # Handle SIGINT properly by ignoring it in the worker
+                # processes. See https://stackoverflow.com/questions/11312525/catch-ctrlc-sigint-and-exit-multiprocesses-gracefully-in-python
+                # for details. This is done with a worker initializer rather
+                # than by swapping the parent's handler, because
+                # `signal.signal` only works in the main thread.
+                self._pool = multiprocessing.Pool(
+                    self._num_processes, initializer=_ignore_sigint)
+        return self._pool
 
     def solve_matrix_equation(self, A: scipy.sparse.csr_matrix, b: np.ndarray):
         try:
@@ -138,7 +159,7 @@ class QmrSolver(LocalMatrixSolver):
 
     def solve_matrix_equation(self, A, b):
         tol = self.relative_tol * np.linalg.norm(b)
-        x, info = scipy.sparse.linalg.qmr(A, b, tol=tol)
+        x, info = scipy.sparse.linalg.qmr(A, b, rtol=tol)
         if info > 0:
             logger.error('Convergence tolerance not achieved.')
         elif info < 0:
@@ -159,7 +180,7 @@ class BiCgSolver(LocalMatrixSolver):
 
     def solve_matrix_equation(self, A, b):
         tol = self.relative_tol * np.linalg.norm(b)
-        x, info = scipy.sparse.linalg.bicg(A, b, tol=tol)
+        x, info = scipy.sparse.linalg.bicg(A, b, rtol=tol)
         if info > 0:
             logger.error('Convergence tolerance not achieved.')
         elif info < 0:
