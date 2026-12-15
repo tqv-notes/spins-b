@@ -19,6 +19,8 @@ To generate a GDS file of the grating:
 $ python3 grating.py gen_gds save-folder
 """
 import os
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import pickle
 import shutil
 
