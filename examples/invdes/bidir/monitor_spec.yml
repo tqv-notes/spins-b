@@ -1,0 +1,33 @@
+monitor_list:
+# Planar (field) monitors: one entry = one subplot.
+- monitor_names: [mon_eps_1550]
+  monitor_type: planar
+  vector_operation: z
+  scalar_operation: magnitude
+
+- monitor_names: [mon_field_a]
+  monitor_type: planar
+  vector_operation: magnitude
+
+- monitor_names: [mon_field_b]
+  monitor_type: planar
+  vector_operation: magnitude
+
+# Scalar monitors: one entry = one curve vs. iteration.
+# Note: listing several names in ONE entry joins them into a single curve,
+# so each monitor gets its own entry.
+- monitor_names: [mon_power_a_left]
+  monitor_type: scalar
+  scalar_operation: magnitude
+
+- monitor_names: [mon_power_b_right]
+  monitor_type: scalar
+  scalar_operation: magnitude
+
+- monitor_names: [mon_power_a_right]
+  monitor_type: scalar
+  scalar_operation: magnitude
+
+- monitor_names: [mon_power_b_left]
+  monitor_type: scalar
+  scalar_operation: magnitude
